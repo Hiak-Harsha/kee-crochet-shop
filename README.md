@@ -263,3 +263,9 @@ NEXT_PUBLIC_RAZORPAY_KEY_ID=your_razorpay_key_id
 <p align="center">
   Crafted with 🧶 and precision for <a href="https://instagram.com/kee_crochet">@kee_crochet</a>.
 </p>
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
