@@ -9,11 +9,13 @@
 </p>
 
 <p align="center">
-  <img src="frontend/public/images/hero.jpg" alt="Kee Crochet Collection" width="46%" />
+  <img src="frontend/public/images/hero.jpg" alt="Kee Crochet Collection" width="40%" />
   &nbsp;
-  <img src="frontend/public/images/category_bouquets.jpg" alt="Handmade Bouquets" width="22%" />
+  <img src="frontend/public/images/category_bouquets.jpg" alt="Handmade Bouquets" width="18%" />
   &nbsp;
-  <img src="frontend/public/images/category_plushies.jpg" alt="Cozy Plushies" width="22%" />
+  <img src="frontend/public/images/category_plushies.jpg" alt="Cozy Plushies" width="18%" />
+  &nbsp;
+  <img src="frontend/public/images/category_keychains.jpg" alt="Cute Keychains" width="18%" />
 </p>
 
 <p align="center">
@@ -36,11 +38,13 @@
 
 This repository has been comprehensively refactored, audited, and hardened into a **production-ready e-commerce platform**. Zero mock data, simulated payments, or fake AI responses are used in production. All financial calculations, coupon validations, inventory locks, and access controls are **server-authoritative**.
 
-- **Clean Build & Linting**: 100% passing across TypeScript 5, Turbopack, and ESLint (0 errors).
+- **Clean Build & Linting**: TypeScript 5, Turbopack, and ESLint passing with **0 errors** (**16/16 Next.js routes** built cleanly).
 - **Comprehensive Test Suite**: Automated Pytest suite with **30** unit, integration, AI retrieval evaluation, and high-concurrency race condition tests (100% passing).
-- **Hybrid AI Personal Shopper & Room Matcher**: Natural-language INR budget extraction (`"flower under ₹500"`), crochet domain synonym expansion, policy-grounded FAQ/chat fallback, Pillow-based dominant room color extraction, and Gemini Vision product descriptions.
-- **Flexible Payments & Fulfillment**: Razorpay online payments (UPI/Cards/Wallets with HMAC-SHA256 & webhook secret verification), **Cash on Delivery (COD)**, courier tracking updates, and automated order confirmation/status emails.
-- **Instagram-First Shopping UX**: One-tap WhatsApp order/custom-request buttons, localStorage Wishlist, reference photo uploads for custom commissions, and dynamic Open Graph link previews for `/products/[slug]`.
+- **Hybrid AI Personal Shopper & Room Matcher**: Natural-language INR budget extraction (`"flower under ₹500"`), crochet domain synonym expansion, whole-word policy-grounded FAQ/chat fallback, live `ShoppingAgent` DB lookups inside chat (order status `KC123456` & 6-digit PIN estimates), rich Markdown formatting, Pillow-based dominant room color extraction, and Gemini Vision product descriptions.
+- **Flexible Payments, COD & Fulfillment**: Razorpay online payments (UPI/Cards/Wallets with HMAC-SHA256 & `RAZORPAY_WEBHOOK_SECRET` verification), **Cash on Delivery (COD)**, courier tracking updates, **downloadable PDF invoices**, and automated order confirmation/status emails.
+- **Hardened Security**: Server-authoritative `Decimal` pricing, atomic conditional stock decrements with 5-minute background expired-reservation cleanup, bcrypt passwords, salted SHA-256 OTPs, **OTP Forgot-Password reset** (with session revocation), coupon update field allowlists, cart quantity/note caps, strict JWT session validation, and scoped Kee Crochet CORS origins.
+- **Instagram-First Shopping UX & Compliance**: One-tap WhatsApp order/custom-request buttons, saved Wishlist (`localStorage` + Dashboard section), reference photo uploads for custom commissions, dynamic Open Graph previews for `/products/[slug]`, and Razorpay KYC policy pages (`/shipping`, `/returns`, `/privacy-policy`, `/terms`).
+- **Owner Launch Handbook**: See [`Kee_Crochet_Owner_Requirements.pdf`](Kee_Crochet_Owner_Requirements.pdf) for exact API key setup sources, INR cost breakdown (Free Demo vs. Small Live vs. Growing Store), and go-live checklist.
 - **24-Entity Domain Model**: Complete lifecycle support managed via Alembic migrations.
 - **Race Condition Immunity**: Database-agnostic atomic conditional stock decrement (`UPDATE products SET stock = stock - :qty WHERE id = :id AND stock >= :qty`) with 15-minute TTL reservation records and an append-only audit ledger.
 - **Server-Authoritative Pricing**: High-precision `Decimal` financial engine for subtotal, free shipping thresholds (₹999), gift wrapping (₹50/item), and percentage discounts with maximum caps.
@@ -207,12 +211,14 @@ Run the test suite from the `backend/` directory:
 pytest -v
 ```
 
-**Test Coverage Highlights**:
-- `test_pricing.py`: Verifies subtotal, ₹999 shipping threshold, ₹50 gift wrap, and percentage discount caps.
+### Test Coverage Highlights
+- `test_ai_evaluation.py`: Evaluates INR budget extraction, crochet synonym ranking, policy intent accuracy, and Pillow dominant room color matching.
+- `test_pricing.py`: Verifies subtotal, ₹999 free-shipping threshold, ₹50 gift wrap, and percentage discount caps.
 - `test_auth.py`: Verifies registration, login, Bearer token access, and salted OTP hashing.
 - `test_inventory_concurrency.py`: Fires 10 simultaneous concurrent checkout attempts for the last stock unit to verify zero overselling.
 - `test_orders_and_payments.py`: Verifies stock reservation on order creation, stock commitment on payment verification, and stock restoration on cancellation.
 - `test_reviews.py`: Enforces verified purchase checks before permitting customer reviews.
+- `test_admin_and_analytics.py` & `test_shopping_agent_tools.py`: Verifies admin analytics, store settings, review moderation, and AI agent tools.
 
 ### Running Frontend Verification
 Run from the `frontend/` directory:
@@ -240,17 +246,28 @@ DATABASE_URL=sqlite+aiosqlite:///./crochet.db
 # AI Features (Google Gemini)
 GEMINI_API_KEY=your_gemini_api_key
 
-# Payment Gateway (Razorpay)
+# Razorpay Payment Gateway
 RAZORPAY_KEY_ID=your_razorpay_key_id
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 RAZORPAY_WEBHOOK_SECRET=your_razorpay_webhook_secret
 
-# Default Admin Credentials (Seeded on first boot)
-ADMIN_EMAIL=admin@keecrochet.com
-ADMIN_PASSWORD=AdminMasterKey123!
+# Media Storage (Recommended for Render / Production)
+STORAGE_PROVIDER=cloudinary
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+# Transactional Emails (Resend)
+RESEND_API_KEY=your_resend_api_key
+MAIL_FROM=Kee Crochet <orders@yourdomain.com>
+
+# Initial Production Admin Account (Bootstrapped on first start if no admin exists)
+ADMIN_EMAIL=owner@yourdomain.com
+ADMIN_PASSWORD=your_strong_admin_password
 
 # Frontend Origin
-CORS_ORIGINS=["http://localhost:3000", "https://kee-crochet-shop.vercel.app"]
+FRONTEND_URL=https://kee-crochet-shop.vercel.app
+ALLOWED_ORIGINS=https://kee-crochet-shop.vercel.app
 ```
 
 ### Frontend (`frontend/.env.local`)
