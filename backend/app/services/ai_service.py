@@ -249,31 +249,32 @@ def _smart_local_chat_reply(
             [],
         )
 
-    if any(k in q for k in ["custom", "bespoke", "personaliz", "name", "sketch", "reference"]):
+    if has_phrase("custom", "bespoke", "personaliz", "name", "sketch", "reference"):
         return (
-            "✨ **Custom Orders**: We love making bespoke crochet gifts! Head to **Dashboard → Custom Request** to describe your design, pick your yarn color palette, and upload a reference photo — "
-            "or tap **Chat on WhatsApp** for an instant quote. Custom pieces take **4–7 working days** to craft.",
+            "✨ **Custom Orders**: We love making bespoke crochet gifts!\n"
+            "Head to [Custom Requests](/dashboard?tab=custom) to describe your design, choose your yarn color palette, and upload a reference photo.\n"
+            "Custom pieces take **4–7 working days** to craft.",
             [],
         )
 
-    if any(k in q for k in ["order history", "track", "my order", "where is my", "status"]):
+    if has_phrase("order history", "track", "my order", "where is my", "status"):
         return (
-            "📦 **Order Tracking**: Open your **Dashboard → My Orders** to see live status (*Authorized → Packed → Shipped*), courier name, and your tracking link once dispatched!",
+            "📦 **Order Tracking**: Open [My Orders](/dashboard?tab=orders) to see live status (*Authorized → Packed → Shipped*), courier name, and your tracking link once dispatched!",
             [],
         )
 
-    if any(k in q for k in ["cart", "bag", "checkout", "buy now"]):
+    if has_phrase("cart", "bag", "checkout", "buy now"):
         return (
-            "🛍️ You can review items, edit gift wrap/notes, and apply coupons in your **Shopping Bag** (`/cart`), then pick Razorpay or Cash on Delivery at **Checkout** (`/checkout`).",
+            "🛍️ Review your items, add gift wrapping or a personal note, and apply coupons in your [Shopping Bag](/cart), then pay via **Razorpay** or **Cash on Delivery** at [Checkout](/checkout).",
             [],
         )
 
-    if any(k in q for k in ["catalog", "all products", "show me everything", "menu", "what do you sell", "what do you have"]):
+    if has_phrase("catalog", "all products", "show me everything", "menu", "what do you sell", "what do you have"):
         top = products_list[:4]
         bullets = "\n".join(_format_product_bullet(p) for p in top)
         return (
-            f"🧶 Here are our handcrafted favorites at **Kee Crochet**:\n{bullets}\n\n"
-            "Tap **Shop Catalog** to browse all items, or tell me your budget/occasion (e.g., *'flower under ₹300'* or *'cute birthday gift'*)!",
+            f"🧶 Here are our handcrafted favorites at **Kee Crochet**:\n{bullets}\n"
+            "Browse everything in the [Shop Catalog](/products), or tell me your budget/occasion (e.g., *flower under ₹300* or *cute birthday gift*)!",
             [str(p.get("id")) for p in top if p.get("id")],
         )
 

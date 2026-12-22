@@ -170,51 +170,94 @@ export default function ShopHelperPage() {
     }
   };
 
-  const renderMessageContent = (content: string) => {
-    const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
-    const parts: React.ReactNode[] = [];
-    let lastIndex = 0;
-    let match;
+  const renderInlineMarkdown = (text: string, keyPrefix: string): React.ReactNode[] => {
+    const tokenRegex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)/g;
+    const nodes: React.ReactNode[] = [];
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+    let count = 0;
 
-    while ((match = linkRegex.exec(content)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push(content.substring(lastIndex, match.index));
+    while ((match = tokenRegex.exec(text)) !== null) {
+      if (match.index > lastIdx) {
+        nodes.push(text.substring(lastIdx, match.index));
       }
-      const linkText = match[1];
-      const linkUrl = match[2];
-      const isInternal = linkUrl.startsWith("/");
+      const key = `${keyPrefix}-${count++}`;
+      if (match[2] && match[3]) {
+        const linkText = match[2];
+        const linkUrl = match[3];
+        if (linkUrl.startsWith("/")) {
+          nodes.push(
+            <Link key={key} href={linkUrl} className="text-primary font-bold underline hover:text-primary/80 transition-colors">
+              {linkText}
+            </Link>
+          );
+        } else {
+          nodes.push(
+            <a key={key} href={linkUrl} target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline hover:text-primary/80 transition-colors">
+              {linkText}
+            </a>
+          );
+        }
+      } else if (match[4]) {
+        nodes.push(<strong key={key} className="font-bold text-foreground">{match[4]}</strong>);
+      } else if (match[5]) {
+        nodes.push(<em key={key} className="italic">{match[5]}</em>);
+      } else if (match[6]) {
+        nodes.push(
+          <code key={key} className="bg-primary/10 text-primary font-mono text-xs px-1.5 py-0.5 rounded-md font-semibold">
+            {match[6]}
+          </code>
+        );
+      }
+      lastIdx = tokenRegex.lastIndex;
+    }
+    if (lastIdx < text.length) {
+      nodes.push(text.substring(lastIdx));
+    }
+    return nodes;
+  };
 
-      if (isInternal) {
-        parts.push(
-          <Link
-            key={match.index}
-            href={linkUrl}
-            className="text-primary font-bold underline hover:text-primary/80 transition-colors"
-          >
-            {linkText}
-          </Link>
+  const renderMessageContent = (content: string) => {
+    const lines = content.split(/\r?\n/);
+    const blocks: React.ReactNode[] = [];
+    let listItems: React.ReactNode[] = [];
+
+    const flushList = (keyIdx: number) => {
+      if (listItems.length > 0) {
+        blocks.push(
+          <ul key={`ul-${keyIdx}`} className="list-disc pl-5 space-y-1.5 my-1">
+            {listItems}
+          </ul>
+        );
+        listItems = [];
+      }
+    };
+
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      if (!line) {
+        flushList(idx);
+        return;
+      }
+      const bulletMatch = line.match(/^(?:•|-|\*)\s+(.*)$/);
+      if (bulletMatch) {
+        listItems.push(
+          <li key={`li-${idx}`} className="leading-relaxed">
+            {renderInlineMarkdown(bulletMatch[1], `li-${idx}`)}
+          </li>
         );
       } else {
-        parts.push(
-          <a
-            key={match.index}
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary font-bold underline hover:text-primary/80 transition-colors"
-          >
-            {linkText}
-          </a>
+        flushList(idx);
+        blocks.push(
+          <p key={`p-${idx}`} className="leading-relaxed">
+            {renderInlineMarkdown(line, `p-${idx}`)}
+          </p>
         );
       }
-      lastIndex = linkRegex.lastIndex;
-    }
+    });
+    flushList(lines.length);
 
-    if (lastIndex < content.length) {
-      parts.push(content.substring(lastIndex));
-    }
-
-    return parts.length > 0 ? parts : content;
+    return <div className="space-y-2">{blocks}</div>;
   };
 
   // Handle Image Selection
