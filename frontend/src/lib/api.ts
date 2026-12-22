@@ -409,6 +409,7 @@ export const api = {
     createCategory: (payload: any) => request<Category>("/categories", { method: "POST", body: JSON.stringify(payload) }),
     createCustomRequest: (payload: { description: string; color_palette: string | null; reference_images?: string[] }) => 
       request("/products/custom-requests", { method: "POST", body: JSON.stringify(payload) }),
+    adminListCustomRequests: () => request<any[]>("/products/custom-requests/admin"),
     uploadCustomRequestImage: (file: File) => {
       const fd = new FormData();
       fd.append("file", file);

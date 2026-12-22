@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Inbox, Palette, User, AlertCircle } from "lucide-react";
+import { Inbox, Palette, User, AlertCircle, Image as ImageIcon } from "lucide-react";
+import { api, resolveImageUrl } from "@/lib/api";
 
 interface CustomRequestItem {
   id: string;
   user_id: string;
   description: string;
   color_palette?: string | null;
+  reference_images?: string[];
   status?: string;
   created_at: string;
 }
@@ -21,19 +23,8 @@ export default function CustomRequestInbox() {
     setLoading(true);
     setError("");
     try {
-      // In products route: GET /products/custom-requests/admin
-      const rawBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
-      const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
-      const res = await fetch(`${rawBase.replace(/\/$/, "")}/products/custom-requests/admin`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setRequests(data || []);
-      }
+      const data = await api.products.adminListCustomRequests();
+      setRequests(data || []);
     } catch (err: any) {
       console.error("Failed to load custom requests:", err);
       setError(err.message || "Failed to load custom requests.");
@@ -51,7 +42,7 @@ export default function CustomRequestInbox() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-black text-foreground">Custom Commission Inbox</h2>
-          <p className="text-xs text-foreground/60">Bespoke crochet requests, custom color palettes, and personalized orders</p>
+          <p className="text-xs text-foreground/60">Bespoke crochet requests, custom color palettes, and reference photos</p>
         </div>
       </div>
 
@@ -85,7 +76,7 @@ export default function CustomRequestInbox() {
               </div>
 
               <p className="text-xs text-foreground/85 leading-relaxed bg-secondary/10 p-3 rounded-xl">
-                "{req.description}"
+                &ldquo;{req.description}&rdquo;
               </p>
 
               {req.color_palette && (
@@ -95,6 +86,29 @@ export default function CustomRequestInbox() {
                   <span className="text-xs text-primary font-mono bg-primary/10 px-2 py-0.5 rounded-md">
                     {req.color_palette}
                   </span>
+                </div>
+              )}
+
+              {req.reference_images && req.reference_images.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-foreground/50 flex items-center gap-1">
+                    <ImageIcon className="w-3 h-3" /> Reference Photos
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {req.reference_images.map((img, i) => {
+                      const resolved = resolveImageUrl(img);
+                      return (
+                        <a key={i} href={resolved} target="_blank" rel="noopener noreferrer">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={resolved}
+                            alt={`Reference ${i + 1}`}
+                            className="w-16 h-16 object-cover rounded-lg border border-secondary/40 hover:opacity-80 transition"
+                          />
+                        </a>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
