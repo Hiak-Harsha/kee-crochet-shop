@@ -44,6 +44,20 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const CATEGORY_IMAGE_MAP: Record<string, string> = {
+    bouquets: "/images/category_bouquets.jpg",
+    plushies: "/images/category_plushies.jpg",
+    keychains: "/images/category_keychains.jpg",
+    bags: "/images/category_bags.jpg",
+    "hair-accessories": "/images/category_hair_accessories.jpg",
+    "tassel-charms": "/images/category_tassel_charms.jpg",
+    "gift-boxes": "/images/category_gift_boxes.jpg",
+    tops: "/images/category_tops.jpg",
+    overcoats: "/images/category_overcoats.jpg",
+    scarves: "/images/category_scarves.jpg",
+    "car-decor": "/images/category_car_decor.jpg",
+  };
+
   useEffect(() => {
     async function loadData() {
       setLoading(true);
@@ -56,12 +70,8 @@ export default function Home() {
               name: c.name,
               slug: c.slug,
               description: c.description,
-              price: c.starting_price ? `Starting from ₹${Math.round(c.starting_price)}` : "Coming Soon",
-              image: c.slug === "bouquets" 
-                ? "/images/category_bouquets.jpg" 
-                : c.slug === "plushies" 
-                ? "/images/category_plushies.jpg" 
-                : "/images/category_keychains.jpg",
+              price: c.starting_price ? `Starting from ₹${Math.round(c.starting_price)}` : "Made to Order",
+              image: CATEGORY_IMAGE_MAP[c.slug] || "/images/category_bouquets.jpg",
             }))
           );
         } else {
