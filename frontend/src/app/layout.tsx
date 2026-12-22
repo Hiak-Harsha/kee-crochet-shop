@@ -46,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               © {new Date().getFullYear()} Kee Crochet — Handcrafted with love in India
             </p>
             <div className="flex flex-wrap items-center justify-center gap-5 font-medium">
+              <Link href="/contact" className="hover:text-primary transition">Contact</Link>
               <Link href="/shipping" className="hover:text-primary transition">Shipping Policy</Link>
               <Link href="/returns" className="hover:text-primary transition">Returns &amp; Refunds</Link>
               <Link href="/privacy-policy" className="hover:text-primary transition">Privacy Policy</Link>

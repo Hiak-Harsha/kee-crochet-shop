@@ -406,7 +406,7 @@ export default function ProductDetailPage() {
 
             {/* Delivery estimate */}
             <div className="text-xs text-foreground/60 space-y-1 pt-4 border-t border-secondary/30">
-              <p>📍 Ships from Pune, India.</p>
+              <p>📍 Ships from Visakhapatnam, Andhra Pradesh, India.</p>
               <p>🕒 Standard Delivery: 3-5 working days. Custom orders require 4 additional days for stitching.</p>
             </div>
 

@@ -82,44 +82,34 @@ async def seed_data(db: AsyncSession) -> None:
         else:
             logger.info("Production environment: Skipping admin seed (set ADMIN_EMAIL and ADMIN_PASSWORD to bootstrap).")
 
-    # 2. Seed Categories
+    # 2. Seed / Ensure All Real Store Categories (idempotent by slug)
+    default_categories = [
+        ("Handmade Bouquets", "bouquets", "Everlasting crochet flowers, mixed bouquets, single stems, and heart bouquets."),
+        ("Crochet Toys & Plushies", "plushies", "Super soft handmade toys and plushies for kids, nursery decor, and gifting (from ₹259)."),
+        ("Cute Key Rings", "keychains", "Character, animal, flower, heart, name & initial customized crochet key rings."),
+        ("Crochet Bags", "bags", "Handcrafted sling bags, shoulder bags, handbags, and clutches (from ₹449)."),
+        ("Hair Accessories", "hair-accessories", "Handmade bows, bandanas, hair bands, and clips for everyday styling (from ₹199)."),
+        ("Tassel Charms", "tassel-charms", "Artisanal crochet tassel charms for bags, pouches, and gifting."),
+        ("Gift Boxes", "gift-boxes", "Curated crochet gift boxes for birthdays, anniversaries, baby showers, and Valentine's Day."),
+        ("Crochet Tops", "tops", "Made-to-order handcrafted crochet tops including shirt tops and spider web tops."),
+        ("Crochet Overcoats", "overcoats", "Cozy handcrafted crochet overcoats styled to your favorite yarn colors."),
+        ("Crochet Scarves", "scarves", "Warm, stylish hand-crocheted scarves for every season."),
+        ("Car Decor", "car-decor", "Signature Kee Crochet car hanging ornaments crafted with love."),
+    ]
     category_result = await db.execute(select(Category))
-    categories = category_result.scalars().all()
-    
-    cat_bouquets = None
-    cat_plushies = None
-    cat_keychains = None
+    existing_by_slug = {cat.slug: cat for cat in category_result.scalars().all()}
 
-    if not categories:
-        logger.info("No categories found. Seeding default categories...")
-        cat_bouquets = Category(
-            name="Handmade Bouquets",
-            slug="bouquets",
-            description="Everlasting crochet flowers, tulips, and sunflowers wrapped with love."
-        )
-        cat_plushies = Category(
-            name="Cozy Plushies",
-            slug="plushies",
-            description="Super soft, squishy animals and dolls hand-knitted for cozy companions."
-        )
-        cat_keychains = Category(
-            name="Cute Keychains",
-            slug="keychains",
-            description="Miniature crochet accessories to carry warmth wherever you go."
-        )
-        db.add(cat_bouquets)
-        db.add(cat_plushies)
-        db.add(cat_keychains)
-        await db.flush()
-        logger.info("Categories seeded successfully.")
-    else:
-        for cat in categories:
-            if cat.slug == "bouquets":
-                cat_bouquets = cat
-            elif cat.slug == "plushies":
-                cat_plushies = cat
-            elif cat.slug == "keychains":
-                cat_keychains = cat
+    for name, slug, desc in default_categories:
+        if slug not in existing_by_slug:
+            new_cat = Category(name=name, slug=slug, description=desc)
+            db.add(new_cat)
+            existing_by_slug[slug] = new_cat
+    await db.flush()
+
+    cat_bouquets = existing_by_slug.get("bouquets")
+    cat_plushies = existing_by_slug.get("plushies")
+    cat_keychains = existing_by_slug.get("keychains")
+    logger.info(f"Categories verified ({len(existing_by_slug)} total).")
 
     # 3. Seed Products
     product_result = await db.execute(select(Product))
@@ -247,7 +237,7 @@ async def seed_data(db: AsyncSession) -> None:
             StorePolicy(key="custom_orders", title="Custom & Bespoke Orders", content="We accept custom requests for bouquets, personalized plushies, and custom color combinations. Processing time for custom orders is typically 4–7 business days before shipping."),
             StorePolicy(key="processing_times", title="Processing Times", content="In-stock handmade items ship within 24–48 hours. Custom designs take 4–7 working days."),
             StorePolicy(key="gift_wrapping", title="Gift Wrapping & Personalization", content="Premium craft gift wrapping with dried lavender and a personalized handwritten gift note is available for ₹50 per item."),
-            StorePolicy(key="contact", title="Contact Information", content="Email: support@keecrochet.com | Instagram: @kee.crochet | Business hours: Mon–Sat 9:00 AM – 7:00 PM IST.")
+            StorePolicy(key="contact", title="Contact Information", content="Location: Visakhapatnam, Andhra Pradesh, India | Email: support@keecrochet.com | Instagram: @kee_crochet | Business hours: Mon–Sat 9:00 AM – 7:00 PM IST.")
         ]
         for pol in default_policies:
             db.add(pol)
@@ -277,7 +267,8 @@ async def seed_data(db: AsyncSession) -> None:
                 value={
                     "store_name": "Kee Crochet Shop",
                     "support_email": "support@keecrochet.com",
-                    "instagram_handle": "@kee.crochet",
+                    "instagram_handle": "@kee_crochet",
+                    "location": "Visakhapatnam, Andhra Pradesh, India",
                     "currency": "INR",
                     "currency_symbol": "₹",
                 },
