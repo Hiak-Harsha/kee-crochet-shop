@@ -109,9 +109,9 @@ async def security_and_request_id_middleware(request: Request, call_next):
     return response
 
 
-# CORS configuration: strict explicit origins in production, preview regex only in dev
+# CORS configuration: explicit origins + scoped Kee Crochet Vercel preview regex
 allowed_origins = settings.get_allowed_origins()
-origin_regex = r"https://.*\.vercel\.app"
+origin_regex = r"https://kee-crochet.*\.vercel\.app"
 
 app.add_middleware(
     CORSMiddleware,
@@ -146,7 +146,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
     if origin and (
         origin in allowed_origins
-        or (origin.startswith("https://") and origin.endswith(".vercel.app"))
+        or (origin.startswith("https://kee-crochet") and origin.endswith(".vercel.app"))
     ):
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"

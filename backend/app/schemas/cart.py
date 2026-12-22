@@ -6,15 +6,15 @@ from app.schemas.product import ProductOut
 class CartItemAdd(BaseModel):
     product_id: uuid.UUID
     variant_id: uuid.UUID | None = None
-    quantity: int = Field(default=1, gt=0)
+    quantity: int = Field(default=1, gt=0, le=50)
     gift_wrap: bool = False
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=500)
 
 
 class CartItemUpdate(BaseModel):
-    quantity: int | None = Field(default=None, gt=0)
+    quantity: int | None = Field(default=None, gt=0, le=50)
     gift_wrap: bool | None = None
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=500)
 
 
 class CartItemOut(BaseModel):

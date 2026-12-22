@@ -224,11 +224,19 @@ async def admin_update_coupon(
     if not coupon:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Coupon not found")
 
+    allowed_fields = {
+        "code", "description", "type", "value", "minimum_order_value",
+        "maximum_discount", "usage_limit", "per_customer_limit",
+        "start_at", "expires_at", "is_active",
+    }
     for k, v in payload.items():
-        if hasattr(coupon, k):
-            if k == "type":
-                v = CouponType(v)
-            setattr(coupon, k, v)
+        if k not in allowed_fields:
+            continue
+        if k == "code" and isinstance(v, str):
+            v = v.strip().upper()
+        elif k == "type":
+            v = CouponType(v)
+        setattr(coupon, k, v)
 
     await db.commit()
     await db.refresh(coupon)

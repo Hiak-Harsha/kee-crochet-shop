@@ -47,7 +47,7 @@ async def get_current_user(
             if not sess or sess.is_revoked:
                 raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session has been revoked or expired")
         except (ValueError, TypeError):
-            pass
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid session identifier")
 
     result = await db.execute(select(User).where(User.id == user_uuid))
     user = result.scalar_one_or_none()
