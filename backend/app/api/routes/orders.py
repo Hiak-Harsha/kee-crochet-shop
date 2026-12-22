@@ -411,6 +411,33 @@ async def admin_update_tracking(
     return res.scalar_one()
 
 
+@router.get("/{order_id}/invoice")
+async def download_order_invoice(
+    order_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Download a branded PDF invoice/receipt for an order (owner or admin only)."""
+    from fastapi.responses import Response
+    from app.models.user import UserRole
+    from app.services.invoice_service import generate_order_invoice_pdf
+
+    stmt = select(Order).options(*_order_load_options()).where(Order.id == order_id)
+    if user.role != UserRole.admin:
+        stmt = stmt.where(Order.user_id == user.id)
+    result = await db.execute(stmt)
+    order = result.scalar_one_or_none()
+    if not order:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+
+    pdf_bytes = generate_order_invoice_pdf(order)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="Invoice-{order.order_number}.pdf"'},
+    )
+
+
 @router.get("/{order_id}", response_model=OrderOut)
 async def get_order(
     order_id: uuid.UUID,

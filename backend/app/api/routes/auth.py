@@ -465,6 +465,60 @@ async def get_me(user: User = Depends(get_current_user)):
     return user
 
 
+from pydantic import BaseModel, Field
+
+
+class PasswordResetPayload(BaseModel):
+    identifier: str
+    code: str
+    new_password: str = Field(..., min_length=8)
+
+
+@router.post("/reset-password")
+async def reset_password(
+    payload: PasswordResetPayload,
+    db: AsyncSession = Depends(get_db),
+):
+    """Reset a user's password after verifying a valid 6-digit OTP code."""
+    identifier = payload.identifier.strip()
+    result = await db.execute(
+        select(OTPCode)
+        .where(OTPCode.identifier == identifier, OTPCode.is_used == False)
+        .order_by(OTPCode.created_at.desc())
+        .limit(1)
+    )
+    otp = result.scalar_one_or_none()
+    if not otp:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No active verification code found. Please request a new code.")
+    if otp.attempts >= otp.max_attempts:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Maximum attempts exceeded. Please request a new code.")
+    if otp.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Verification code has expired. Please request a new one.")
+    if not verify_otp(payload.code.strip(), otp.hashed_code):
+        otp.attempts += 1
+        await db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid verification code.")
+
+    user_stmt = select(User).where(User.email == identifier) if "@" in identifier else select(User).where(User.phone == identifier)
+    user = (await db.execute(user_stmt)).scalar_one_or_none()
+    if not user:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No account found for that email/phone.")
+
+    otp.is_used = True
+    otp.consumed_at = datetime.now(timezone.utc)
+    user.hashed_password = hash_password(payload.new_password)
+    user.is_verified = True
+
+    # Revoke all old sessions for security after a password reset
+    await db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user.id)
+        .values(is_revoked=True, revoked_at=datetime.now(timezone.utc))
+    )
+    await db.commit()
+    return {"message": "Password reset successfully. You can now sign in with your new password."}
+
+
 @router.get("/sessions", response_model=list[UserSessionOut])
 async def list_user_sessions(
     db: AsyncSession = Depends(get_db),

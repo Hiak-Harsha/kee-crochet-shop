@@ -372,7 +372,20 @@ export default function OrderManager({
               </button>
             </div>
 
-            <div className="flex justify-end pt-4 border-t border-secondary/30">
+            <div className="flex justify-between items-center pt-4 border-t border-secondary/30">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.orders.downloadInvoice(selectedOrder.id, selectedOrder.order_number);
+                  } catch (err: any) {
+                    setError(err.message || "Could not download invoice PDF.");
+                  }
+                }}
+                className="px-4 py-2.5 rounded-full bg-primary/10 hover:bg-primary/20 text-xs font-bold text-primary transition"
+              >
+                Download Invoice PDF
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}

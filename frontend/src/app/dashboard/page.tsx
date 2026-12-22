@@ -19,9 +19,11 @@ function DashboardContent() {
   const [activeTab, setActiveTab] = useState(initialTab === "auth" ? "orders" : initialTab);
   
   // Auth Form States
-  const [authTab, setAuthTab] = useState<"login" | "register" | "otp">("login");
+  const [authTab, setAuthTab] = useState<"login" | "register" | "otp" | "reset">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [resetSuccess, setResetSuccess] = useState("");
   const [fullName, setFullName] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpRequested, setOtpRequested] = useState(false);
@@ -349,7 +351,107 @@ function DashboardContent() {
                 >
                   {authLoading ? "Signing In..." : "Sign In with Email"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthTab("reset"); setAuthError(""); setResetSuccess(""); setOtpRequested(false); }}
+                  className="w-full text-center text-xs font-semibold text-primary hover:underline"
+                >
+                  Forgot password? Reset with OTP
+                </button>
               </form>
+            )}
+
+            {/* Forgot Password (OTP Verified Reset) */}
+            {authTab === "reset" && (
+              <div className="space-y-4">
+                {resetSuccess && (
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold p-3 rounded-xl">
+                    {resetSuccess}
+                  </div>
+                )}
+                {!otpRequested ? (
+                  <form onSubmit={handleRequestOtp} className="space-y-4">
+                    <p className="text-xs text-foreground/70">Enter your account email or phone number to receive a 6-digit password reset code.</p>
+                    <input
+                      type="text"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full p-3 rounded-xl border border-secondary bg-white focus:outline-none focus:ring-2 focus:ring-primary/45 text-sm"
+                      placeholder="you@example.com"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full bg-primary text-white hover:bg-primary/95 py-3 rounded-full font-bold shadow text-sm transition"
+                    >
+                      {authLoading ? "Sending Code..." : "Send Reset Code"}
+                    </button>
+                  </form>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setAuthLoading(true);
+                      setAuthError("");
+                      setResetSuccess("");
+                      try {
+                        const resp = await api.auth.resetPassword({
+                          identifier: email,
+                          code: otpCode,
+                          new_password: newPassword,
+                        });
+                        setResetSuccess(resp.message);
+                        setOtpCode("");
+                        setNewPassword("");
+                        setTimeout(() => setAuthTab("login"), 1500);
+                      } catch (err: any) {
+                        setAuthError(err.message || "Failed to reset password.");
+                      } finally {
+                        setAuthLoading(false);
+                      }
+                    }}
+                    className="space-y-3"
+                  >
+                    {devOtp && (
+                      <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-mono p-2.5 rounded-xl">
+                        Dev reset code: <strong>{devOtp}</strong>
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="6-digit OTP code"
+                      className="w-full p-3 rounded-xl border border-secondary bg-white text-sm"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (min 8 characters)"
+                      className="w-full p-3 rounded-xl border border-secondary bg-white text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full bg-primary text-white hover:bg-primary/95 py-3 rounded-full font-bold shadow text-sm transition"
+                    >
+                      {authLoading ? "Resetting..." : "Update Password"}
+                    </button>
+                  </form>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setAuthTab("login"); setAuthError(""); }}
+                  className="w-full text-center text-xs font-semibold text-foreground/60 hover:text-primary"
+                >
+                  ← Back to Sign In
+                </button>
+              </div>
             )}
 
             {/* OTP Code Login */}
@@ -612,6 +714,22 @@ function DashboardContent() {
                               )}
                             </div>
                           )}
+
+                          <div className="flex justify-end pt-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await api.orders.downloadInvoice(o.id, o.order_number);
+                                } catch (err: any) {
+                                  setError(err.message || "Failed to download invoice PDF.");
+                                }
+                              }}
+                              className="text-xs font-bold text-primary bg-primary/10 hover:bg-primary/20 px-4 py-1.5 rounded-full transition"
+                            >
+                              Download Invoice PDF
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>

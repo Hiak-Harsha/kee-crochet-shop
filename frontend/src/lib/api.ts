@@ -381,6 +381,8 @@ export const api = {
         body: JSON.stringify({ identifier: payload.identifier || payload.email || payload.phone, code: payload.code || payload.otp }) 
       }),
     googleLogin: (idToken: string) => request<AuthTokens>("/auth/google", { method: "POST", body: JSON.stringify({ id_token: idToken }) }),
+    resetPassword: (payload: { identifier: string; code: string; new_password: string }) =>
+      request<{ message: string }>("/auth/reset-password", { method: "POST", body: JSON.stringify(payload) }),
     refresh: (refreshToken: string) => request<AuthTokens>("/auth/refresh", { method: "POST", body: JSON.stringify({ refresh_token: refreshToken }) }),
     me: () => request<User>("/auth/me"),
     logout: () => request("/auth/logout", { method: "POST" }),
@@ -461,6 +463,20 @@ export const api = {
     cancel: (id: string) => request<Order>(`/orders/${id}/cancel`, { method: "POST" }),
     list: () => request<Order[]>("/orders"),
     get: (id: string) => request<Order>(`/orders/${id}`),
+    downloadInvoice: async (orderId: string, orderNumber: string) => {
+      const headers = await getHeaders(false);
+      const res = await fetch(`${BASE_URL}/orders/${orderId}/invoice`, { headers });
+      if (!res.ok) throw new Error("Failed to download PDF invoice.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Invoice-${orderNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
     
     // Admin orders
     adminListAll: (page = 1, limit = 20, status?: string) => {

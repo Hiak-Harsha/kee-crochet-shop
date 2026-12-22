@@ -109,9 +109,59 @@ async def chat_personal_shopper(
     db: AsyncSession = Depends(get_db),
     user=Depends(get_current_user_optional)
 ):
-    """Personal shopper assistant chat endpoint with database session persistence and user context."""
+    """Personal shopper assistant chat endpoint with live DB tools (order status & PIN shipping), session persistence, and catalog grounding."""
+    import re
+    from app.services.ai.agent import ShoppingAgent
+
     catalog = await _get_serialized_catalog(db)
-    
+    last_text = payload.messages[-1].content if payload.messages else ""
+
+    # Check for live ShoppingAgent tool intents (order number lookup or 6-digit PIN estimate)
+    order_match = re.search(r"\b(KC\d{6})\b", last_text.upper())
+    pin_match = re.search(r"\b([1-9]\d{5})\b", last_text)
+    tool_reply: str | None = None
+
+    if order_match:
+        if user is None:
+            tool_reply = (
+                f"To check live status for order **{order_match.group(1)}**, please sign in first on [My Account](/dashboard?tab=auth)."
+            )
+        else:
+            tool_res = await ShoppingAgent.execute_tool(
+                "get_order_status", {"order_number": order_match.group(1)}, db=db, user=user
+            )
+            if "error" in tool_res:
+                tool_reply = f"I couldn't find order **{order_match.group(1)}** under your account. Double-check the order number in [My Orders](/dashboard?tab=orders)."
+            else:
+                pretty_status = tool_res["status"].replace("_", " ").title()
+                tool_reply = (
+                    f"📦 **Order {tool_res['order_number']}**\n"
+                    f"• **Status**: {pretty_status}\n"
+                    f"• **Total**: ₹{tool_res['total']:.2f}\n"
+                    f"• **Placed on**: {tool_res['created_at']}\n"
+                    "View full tracking & download your invoice in [My Orders](/dashboard?tab=orders)."
+                )
+    elif pin_match and any(w in last_text.lower() for w in ["pin", "pincode", "deliver", "shipping", "ship", "reach", "days", "check"]):
+        pin = pin_match.group(1)
+        tool_res = await ShoppingAgent.execute_tool(
+            "get_shipping_estimate", {"postal_code": pin}, db=db, user=user
+        )
+        if tool_res.get("eligible"):
+            tool_reply = (
+                f"📍 **Shipping Estimate for PIN `{pin}`**\n"
+                f"• **Serviceable**: Yes, we deliver across India!\n"
+                f"• **Standard Fee**: ₹{tool_res['standard_shipping_fee']:.0f} (FREE on orders ₹{tool_res['free_shipping_threshold']:.0f}+)\n"
+                f"• **Estimated Delivery**: {tool_res['estimated_delivery_days']}"
+            )
+
+    if tool_reply is not None:
+        if user is not None:
+            session = await _get_or_create_chat_session(db, user.id)
+            db.add(AIChatMessage(session_id=session.id, role="user", content=last_text))
+            db.add(AIChatMessage(session_id=session.id, role="assistant", content=tool_reply))
+            await db.commit()
+        return AIChatResponse(reply=tool_reply, recommended_product_ids=[])
+
     if user is not None:
         # Load or create user chat session
         session = await _get_or_create_chat_session(db, user.id)
