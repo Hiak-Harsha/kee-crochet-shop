@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { ShoppingBag, Sparkles, User, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
 
 export default function Navbar() {
+  const router = useRouter();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [cartCount, setCartCount] = useState(0);
@@ -58,16 +61,24 @@ export default function Navbar() {
     setIsLoggedIn(false);
     setIsAdmin(false);
     setCartCount(0);
-    window.location.href = "/";
+    router.push("/");
   };
 
   return (
     <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-secondary/50 px-4 sm:px-6 lg:px-8 py-3">
       <div className="max-w-7xl mx-auto flex items-center justify-between">
         {/* Logo */}
-        <Link href="/" className="flex items-center space-x-2">
-          <span className="text-2xl font-bold tracking-tight text-primary flex items-center gap-1.5">
-            Kee Crochet <span className="animate-pulse">🧶</span>
+        <Link href="/" className="flex items-center space-x-2.5 group">
+          <Image
+            src="/images/logo.jpg"
+            alt="Kee Crochet logo"
+            width={38}
+            height={38}
+            className="rounded-full object-cover border border-primary/20 shadow-sm group-hover:scale-105 transition-transform"
+            priority
+          />
+          <span className="text-xl sm:text-2xl font-bold tracking-tight text-primary">
+            Kee Crochet
           </span>
         </Link>
 

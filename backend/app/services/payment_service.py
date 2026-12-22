@@ -193,11 +193,12 @@ class PaymentService:
         is_mock = signature == "mock_webhook_signature" and settings.ENVIRONMENT != "production"
 
         if not is_mock:
-            if not settings.RAZORPAY_KEY_SECRET:
-                raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Razorpay secret key not configured")
+            webhook_secret = settings.RAZORPAY_WEBHOOK_SECRET or settings.RAZORPAY_KEY_SECRET
+            if not webhook_secret:
+                raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Razorpay webhook secret not configured")
 
             expected_signature = hmac.new(
-                settings.RAZORPAY_KEY_SECRET.encode("utf-8"),
+                webhook_secret.encode("utf-8"),
                 payload_bytes,
                 hashlib.sha256
             ).hexdigest()

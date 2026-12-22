@@ -15,10 +15,13 @@ from app.models.order import (
     Order,
     OrderItem,
     OrderStatus,
+    Payment,
+    PaymentStatus,
     can_transition_order_status,
 )
 from app.models.user import User
-from app.schemas.order import OrderCreate, OrderOut, RazorpayVerify
+from app.schemas.order import OrderCreate, OrderOut, OrderTrackingUpdate, RazorpayVerify
+from app.services.email_service import send_order_confirmation_email, send_order_status_email
 from app.services.inventory_service import InventoryService
 from app.services.payment_service import PaymentService
 from app.services.pricing_service import PricingService
@@ -68,11 +71,12 @@ async def create_order(
     )
 
     # 2. Build Order Record
+    is_cod = payload.payment_method == "cod"
     order_num = await _new_order_number(db)
     order = Order(
         order_number=order_num,
         user_id=user.id,
-        status=OrderStatus.pending_payment,
+        status=OrderStatus.processing if is_cod else OrderStatus.pending_payment,
         subtotal=float(breakdown.subtotal),
         item_discounts=float(breakdown.item_discounts),
         coupon_id=breakdown.coupon_id,
@@ -84,6 +88,7 @@ async def create_order(
         total=float(breakdown.total),
         shipping_address=payload.shipping_address.model_dump(),
         delivery_slot=payload.delivery_slot,
+        payment_method=payload.payment_method,
     )
     db.add(order)
     await db.flush()
@@ -124,14 +129,35 @@ async def create_order(
     # 4. Atomically Lock & Reserve Inventory
     await InventoryService.reserve_stock_for_order(order.id, cart.items, db)
 
-    # 5. Create Razorpay Payment Order
-    await PaymentService.create_payment_order(order, db)
+    # 5. Initiate Payment (Razorpay or COD)
+    if is_cod:
+        await InventoryService.commit_reservations(order.id, db)
+        db.add(
+            Payment(
+                order_id=order.id,
+                payment_method="cod",
+                amount=order.total,
+                currency="INR",
+                status=PaymentStatus.pending,
+                razorpay_order_id=f"cod_{order.order_number}",
+            )
+        )
+    else:
+        await PaymentService.create_payment_order(order, db)
 
     # 6. Clear Cart Items
     for item in list(cart.items):
         await db.delete(item)
 
     await db.commit()
+
+    if is_cod and user.email:
+        try:
+            await send_order_confirmation_email(
+                user.email, user.full_name, order.order_number, float(order.total), "cod"
+            )
+        except Exception:
+            pass
 
     # Return order with eager-loaded items
     stmt = select(Order).options(*_order_load_options()).where(Order.id == order.id)
@@ -161,6 +187,14 @@ async def verify_payment(
         razorpay_signature=payload.razorpay_signature,
         db=db,
     )
+
+    if user.email:
+        try:
+            await send_order_confirmation_email(
+                user.email, user.full_name, order.order_number, float(order.total), "razorpay"
+            )
+        except Exception:
+            pass
 
     res = await db.execute(select(Order).options(*_order_load_options()).where(Order.id == order.id))
     return res.scalar_one()
@@ -308,6 +342,70 @@ async def admin_update_status(
 
     order.status = new_status
     await db.commit()
+
+    # Notify customer on meaningful status transitions
+    if new_status in (OrderStatus.packed, OrderStatus.shipped, OrderStatus.delivered, OrderStatus.cancelled, OrderStatus.refunded):
+        try:
+            u_res = await db.execute(select(User).where(User.id == order.user_id))
+            customer = u_res.scalar_one_or_none()
+            if customer and customer.email:
+                await send_order_status_email(
+                    customer.email,
+                    customer.full_name,
+                    order.order_number,
+                    new_status.value,
+                    courier_name=order.courier_name,
+                    tracking_number=order.tracking_number,
+                    tracking_url=order.tracking_url,
+                )
+        except Exception:
+            pass
+
+    res = await db.execute(select(Order).options(*_order_load_options()).where(Order.id == order_id))
+    return res.scalar_one()
+
+
+@router.patch("/admin/{order_id}/tracking", response_model=OrderOut)
+async def admin_update_tracking(
+    order_id: uuid.UUID,
+    payload: OrderTrackingUpdate,
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    """Update courier & tracking details for an order (Shiprocket/manual ready)."""
+    result = await db.execute(
+        select(Order).options(*_order_load_options()).where(Order.id == order_id)
+    )
+    order = result.scalar_one_or_none()
+    if not order:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+
+    if payload.courier_name is not None:
+        order.courier_name = payload.courier_name.strip() or None
+    if payload.tracking_number is not None:
+        order.tracking_number = payload.tracking_number.strip() or None
+    if payload.tracking_url is not None:
+        order.tracking_url = payload.tracking_url.strip() or None
+
+    await db.commit()
+
+    # Notify customer if tracking was added
+    if order.tracking_number:
+        try:
+            u_res = await db.execute(select(User).where(User.id == order.user_id))
+            customer = u_res.scalar_one_or_none()
+            if customer and customer.email:
+                await send_order_status_email(
+                    customer.email,
+                    customer.full_name,
+                    order.order_number,
+                    order.status.value,
+                    courier_name=order.courier_name,
+                    tracking_number=order.tracking_number,
+                    tracking_url=order.tracking_url,
+                )
+        except Exception:
+            pass
 
     res = await db.execute(select(Order).options(*_order_load_options()).where(Order.id == order_id))
     return res.scalar_one()

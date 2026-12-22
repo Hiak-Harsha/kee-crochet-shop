@@ -113,18 +113,22 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    """Ensure unhandled errors retain CORS headers so browsers receive meaningful errors instead of generic fetch failures."""
+    """Ensure unhandled errors retain valid CORS headers so browsers receive meaningful errors."""
     logger.error(f"Unhandled server error on {request.method} {request.url.path}: {exc}", exc_info=True)
-    origin = request.headers.get("origin") or "*"
+    origin = request.headers.get("origin")
     error_detail = str(exc) if settings.ENVIRONMENT != "production" else "Internal server error occurred."
     response = JSONResponse(
         status_code=500,
         content={"detail": error_detail, "error_type": type(exc).__name__},
     )
-    response.headers["Access-Control-Allow-Origin"] = origin
-    response.headers["Access-Control-Allow-Credentials"] = "true"
-    response.headers["Access-Control-Allow-Headers"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    if origin and (
+        origin in allowed_origins
+        or (origin.startswith("https://") and origin.endswith(".vercel.app"))
+    ):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Headers"] = "*"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
     return response
 
 
@@ -153,7 +157,7 @@ async def diagnostic(request: Request):
             db_info["products"] = prod_count or 0
     except Exception as e:
         db_info["status"] = "error"
-        db_info["error"] = str(e)
+        db_info["error"] = str(e) if settings.ENVIRONMENT != "production" else "Database connection error"
 
     return {
         "status": "online",

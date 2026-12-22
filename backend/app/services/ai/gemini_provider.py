@@ -147,6 +147,47 @@ class GeminiProvider(AIProvider):
                 error_message=str(e),
             )
 
+    async def generate_with_image(
+        self,
+        prompt: str,
+        image_bytes: bytes,
+        system_instruction: str | None = None,
+        temperature: float = 0.6,
+        max_output_tokens: int = 800,
+    ) -> AIResult:
+        """Analyze an image alongside a text prompt using Gemini Vision."""
+        if not self.is_available:
+            raise RuntimeError("Gemini API is not configured.")
+
+        import io
+        from PIL import Image
+
+        start_time = time.time()
+        pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        pil_img.thumbnail((1024, 1024))
+
+        model = genai.GenerativeModel(  # type: ignore
+            model_name=self.model_name,
+            system_instruction=system_instruction,
+            generation_config={
+                "temperature": temperature,
+                "max_output_tokens": max_output_tokens,
+            },
+        )
+        loop = asyncio.get_event_loop()
+        response = await asyncio.wait_for(
+            loop.run_in_executor(None, lambda: model.generate_content([prompt, pil_img])),
+            timeout=25.0,
+        )
+        latency_ms = int((time.time() - start_time) * 1000)
+        text_out = response.text.strip() if response and response.text else ""
+        return AIResult(
+            content=text_out,
+            model=self.model_name,
+            latency_ms=latency_ms,
+            success=True,
+        )
+
     async def get_embedding(self, text: str) -> list[float]:
         """
         Generate embedding vector. Fallback to basic term frequency vector in dev.

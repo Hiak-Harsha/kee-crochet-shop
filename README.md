@@ -1,11 +1,19 @@
 <p align="center">
-  <img src="frontend/public/images/hero.jpg" alt="Kee Crochet" width="180" style="border-radius: 50%;" />
+  <img src="frontend/public/images/logo.jpg" alt="Kee Crochet Logo" width="150" style="border-radius: 50%;" />
 </p>
 
 <h1 align="center">Kee Crochet Shop 🧶</h1>
 
 <p align="center">
   <strong>Production-Hardened, Full-Stack AI E-Commerce Platform for Handcrafted Crochet Artistry</strong>
+</p>
+
+<p align="center">
+  <img src="frontend/public/images/hero.jpg" alt="Kee Crochet Collection" width="46%" />
+  &nbsp;
+  <img src="frontend/public/images/category_bouquets.jpg" alt="Handmade Bouquets" width="22%" />
+  &nbsp;
+  <img src="frontend/public/images/category_plushies.jpg" alt="Cozy Plushies" width="22%" />
 </p>
 
 <p align="center">
@@ -29,7 +37,10 @@
 This repository has been comprehensively refactored, audited, and hardened into a **production-ready e-commerce platform**. Zero mock data, simulated payments, or fake AI responses are used in production. All financial calculations, coupon validations, inventory locks, and access controls are **server-authoritative**.
 
 - **Clean Build & Linting**: 100% passing across TypeScript 5, Turbopack, and ESLint (0 errors).
-- **Comprehensive Test Suite**: Automated Pytest suite with 13 unit, integration, and high-concurrency race condition tests (100% green).
+- **Comprehensive Test Suite**: Automated Pytest suite with **30** unit, integration, AI retrieval evaluation, and high-concurrency race condition tests (100% passing).
+- **Hybrid AI Personal Shopper & Room Matcher**: Natural-language INR budget extraction (`"flower under ₹500"`), crochet domain synonym expansion, policy-grounded FAQ/chat fallback, Pillow-based dominant room color extraction, and Gemini Vision product descriptions.
+- **Flexible Payments & Fulfillment**: Razorpay online payments (UPI/Cards/Wallets with HMAC-SHA256 & webhook secret verification), **Cash on Delivery (COD)**, courier tracking updates, and automated order confirmation/status emails.
+- **Instagram-First Shopping UX**: One-tap WhatsApp order/custom-request buttons, localStorage Wishlist, reference photo uploads for custom commissions, and dynamic Open Graph link previews for `/products/[slug]`.
 - **24-Entity Domain Model**: Complete lifecycle support managed via Alembic migrations.
 - **Race Condition Immunity**: Database-agnostic atomic conditional stock decrement (`UPDATE products SET stock = stock - :qty WHERE id = :id AND stock >= :qty`) with 15-minute TTL reservation records and an append-only audit ledger.
 - **Server-Authoritative Pricing**: High-precision `Decimal` financial engine for subtotal, free shipping thresholds (₹999), gift wrapping (₹50/item), and percentage discounts with maximum caps.
@@ -247,7 +258,15 @@ CORS_ORIGINS=["http://localhost:3000", "https://kee-crochet-shop.vercel.app"]
 ```ini
 NEXT_PUBLIC_API_URL=http://localhost:8000/api
 NEXT_PUBLIC_RAZORPAY_KEY_ID=your_razorpay_key_id
+NEXT_PUBLIC_WHATSAPP_NUMBER=919876543210
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id
 ```
+
+### Live Demo Hosting (Free Tier)
+
+- **Frontend**: Deployed on Vercel (`https://kee-crochet-shop.vercel.app`) — set `NEXT_PUBLIC_API_URL` to your Render backend URL + `/api`.
+- **Backend**: Deployed on Render using [`render.yaml`](render.yaml) (Free tier compatible — no persistent disk required).
+- **Upgrade Path for Real Clients**: Move Postgres from Render Free (30-day expiry) to **Neon Postgres** (no expiry), add **Cloudinary** credentials for persistent image uploads, and upgrade Render to Starter to eliminate cold starts.
 
 ---
 

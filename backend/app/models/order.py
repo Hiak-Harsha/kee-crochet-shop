@@ -62,6 +62,10 @@ class Order(Base):
     
     shipping_address: Mapped[dict] = mapped_column(JSON, nullable=False)
     delivery_slot: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    payment_method: Mapped[str] = mapped_column(String(30), default="razorpay", nullable=False)
+    courier_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    tracking_number: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    tracking_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     razorpay_order_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     razorpay_payment_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     

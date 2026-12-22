@@ -32,8 +32,41 @@ export default function OrderManager({
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [courierName, setCourierName] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
+  const [savingTracking, setSavingTracking] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const openOrderModal = (order: Order) => {
+    setSelectedOrder(order);
+    setCourierName(order.courier_name || "");
+    setTrackingNumber(order.tracking_number || "");
+    setTrackingUrl(order.tracking_url || "");
+  };
+
+  const handleSaveTracking = async () => {
+    if (!selectedOrder) return;
+    setSavingTracking(true);
+    setError("");
+    setSuccess("");
+    try {
+      const updated = await api.orders.adminUpdateTracking(selectedOrder.id, {
+        courier_name: courierName,
+        tracking_number: trackingNumber,
+        tracking_url: trackingUrl,
+      });
+      setSelectedOrder(updated);
+      setSuccess("Tracking details saved and customer notified.");
+      onRefresh();
+      setTimeout(() => setSuccess(""), 3000);
+    } catch (err: any) {
+      setError(err.message || "Failed to save tracking details.");
+    } finally {
+      setSavingTracking(false);
+    }
+  };
 
   const filteredOrders = statusFilter === "all"
     ? orders
@@ -165,7 +198,7 @@ export default function OrderManager({
                     </td>
                     <td className="p-4 text-right">
                       <button
-                        onClick={() => setSelectedOrder(order)}
+                        onClick={() => openOrderModal(order)}
                         className="p-1.5 text-foreground/50 hover:text-primary transition rounded-lg hover:bg-secondary/15"
                         title="View order details"
                       >
@@ -298,8 +331,45 @@ export default function OrderManager({
 
             {/* Gateway Info */}
             <div className="text-[11px] font-mono text-foreground/50 space-y-1">
+              <p>Payment Method: {(selectedOrder.payment_method || "razorpay").toUpperCase()}</p>
               <p>Razorpay Order: {selectedOrder.razorpay_order_id || "N/A"}</p>
               <p>Payment ID: {selectedOrder.razorpay_payment_id || "N/A"}</p>
+            </div>
+
+            {/* Courier & Tracking (Shiprocket / Manual) */}
+            <div className="bg-sky-50/60 p-4 rounded-xl border border-sky-200/70 space-y-3">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-sky-900">Courier & Tracking Details</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={courierName}
+                  onChange={(e) => setCourierName(e.target.value)}
+                  placeholder="Courier (e.g. Delhivery, DTDC)"
+                  className="bg-white border border-sky-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary"
+                />
+                <input
+                  type="text"
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  placeholder="Tracking / AWB Number"
+                  className="bg-white border border-sky-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary"
+                />
+                <input
+                  type="url"
+                  value={trackingUrl}
+                  onChange={(e) => setTrackingUrl(e.target.value)}
+                  placeholder="Tracking URL (https://...)"
+                  className="sm:col-span-2 bg-white border border-sky-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleSaveTracking}
+                disabled={savingTracking}
+                className="bg-primary text-white hover:bg-primary/95 px-4 py-2 rounded-lg text-xs font-bold transition disabled:opacity-50"
+              >
+                {savingTracking ? "Saving..." : "Save & Notify Customer"}
+              </button>
             </div>
 
             <div className="flex justify-end pt-4 border-t border-secondary/30">

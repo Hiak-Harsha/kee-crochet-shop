@@ -19,6 +19,13 @@ class OrderCreate(BaseModel):
     coupon_code: str | None = None
     delivery_slot: str | None = None
     customer_notes: str | None = None
+    payment_method: str = Field(default="razorpay", pattern="^(razorpay|cod)$")
+
+
+class OrderTrackingUpdate(BaseModel):
+    courier_name: str | None = Field(None, max_length=100)
+    tracking_number: str | None = Field(None, max_length=120)
+    tracking_url: str | None = Field(None, max_length=500)
 
 
 class RazorpayVerify(BaseModel):
@@ -58,6 +65,10 @@ class OrderOut(BaseModel):
     tax: float = 0.0
     total: float
     shipping_address: ShippingAddress
+    payment_method: str = "razorpay"
+    courier_name: str | None = None
+    tracking_number: str | None = None
+    tracking_url: str | None = None
     razorpay_order_id: str | None = None
     razorpay_payment_id: str | None = None
     coupon_code: str | None = None

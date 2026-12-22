@@ -18,6 +18,7 @@ export default function CheckoutPage() {
   const [postalCode, setPostalCode] = useState("");
   const [phone, setPhone] = useState("");
   const [deliverySlot, setDeliverySlot] = useState("standard");
+  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">("razorpay");
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState("");
@@ -155,11 +156,21 @@ export default function CheckoutPage() {
       },
       coupon_code: appliedCoupon,
       delivery_slot: deliverySlot,
+      payment_method: paymentMethod,
     };
 
     try {
       const order = await api.orders.create(payload);
       setCreatedOrder(order);
+
+      // Handle Cash on Delivery (no Razorpay modal needed)
+      if (paymentMethod === "cod") {
+        setPaymentSuccess(true);
+        localStorage.setItem("cart_count", "0");
+        window.dispatchEvent(new Event("cart-updated"));
+        router.push("/dashboard?tab=orders");
+        return;
+      }
 
       // Check if this is a mock order (sandbox mode in non-production)
       if (order.razorpay_order_id && order.razorpay_order_id.startsWith("rzp_mock")) {
@@ -411,12 +422,45 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {/* Payment Method Selector */}
+            <div className="pt-6 border-t border-secondary/30 space-y-4">
+              <h3 className="font-bold text-sm text-foreground/75 uppercase tracking-wider flex items-center gap-1.5">
+                <CreditCard className="w-5 h-5 text-primary" /> Payment Method
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("razorpay")}
+                  className={`p-4 rounded-xl border text-left flex flex-col justify-between transition ${
+                    paymentMethod === "razorpay" ? "border-primary bg-primary/5 text-primary" : "border-secondary hover:bg-secondary/10"
+                  }`}
+                >
+                  <span className="font-bold text-sm">Pay Online (Razorpay)</span>
+                  <span className="text-xs text-foreground/60 mt-1">UPI, Cards, Net Banking & Wallets.</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("cod")}
+                  className={`p-4 rounded-xl border text-left flex flex-col justify-between transition ${
+                    paymentMethod === "cod" ? "border-primary bg-primary/5 text-primary" : "border-secondary hover:bg-secondary/10"
+                  }`}
+                >
+                  <span className="font-bold text-sm">Cash on Delivery</span>
+                  <span className="text-xs text-foreground/60 mt-1">Pay when your handmade parcel arrives.</span>
+                </button>
+              </div>
+            </div>
+
             <button
               type="submit"
               disabled={loading}
               className="w-full bg-primary text-white hover:bg-primary/95 py-3.5 rounded-full font-bold shadow-md hover:shadow-lg transition text-base disabled:opacity-50"
             >
-              {loading ? "Preparing Payment..." : `Pay ₹${total.toFixed(2)} with Razorpay`}
+              {loading
+                ? "Placing Order..."
+                : paymentMethod === "cod"
+                ? `Place COD Order (₹${total.toFixed(2)})`
+                : `Pay ₹${total.toFixed(2)} with Razorpay`}
             </button>
           </form>
 

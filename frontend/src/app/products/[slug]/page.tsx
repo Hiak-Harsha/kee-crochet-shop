@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ShoppingBag, ArrowLeft, Heart, Gift, Sparkles, Check, ChevronRight, Star } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Image from "next/image";
-import { api } from "@/lib/api";
+import { api, buildWhatsAppUrl } from "@/lib/api";
+import { isWishlisted, toggleWishlist } from "@/lib/wishlist";
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -24,6 +25,7 @@ export default function ProductDetailPage() {
   const [customNote, setCustomNote] = useState("");
   const [addingToCart, setAddingToCart] = useState(false);
   const [cartSuccess, setCartSuccess] = useState(false);
+  const [wishlisted, setWishlisted] = useState(false);
 
   // AI Review Summarizer
   const [aiSummaryLoading, setAiSummaryLoading] = useState(false);
@@ -46,6 +48,7 @@ export default function ProductDetailPage() {
       try {
         const prod = await api.products.get(slug);
         setProduct(prod);
+        setWishlisted(isWishlisted(String(prod.id)));
         if (prod.images && prod.images.length > 0) {
           setSelectedImage(prod.images[0]);
         }
@@ -358,7 +361,42 @@ export default function ProductDetailPage() {
                   </>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = toggleWishlist({
+                    id: String(product.id),
+                    slug: product.slug,
+                    title: product.title,
+                    price: parseFloat(product.price),
+                    image: product.images?.[0],
+                  });
+                  setWishlisted(next);
+                }}
+                aria-label={wishlisted ? "Remove from wishlist" : "Save to wishlist"}
+                className={`p-3.5 rounded-full border transition ${
+                  wishlisted
+                    ? "bg-rose-50 border-rose-300 text-rose-600"
+                    : "bg-white border-secondary text-foreground/70 hover:text-rose-600 hover:border-rose-200"
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${wishlisted ? "fill-rose-500" : ""}`} />
+              </button>
             </div>
+
+            <a
+              href={buildWhatsAppUrl(
+                `Hi Kee Crochet! I'm interested in "${product.title}" (₹${product.price})${
+                  selectedColor ? `, Color: ${selectedColor}` : ""
+                }${quantity > 1 ? `, Qty: ${quantity}` : ""}. Is it available?`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full bg-emerald-600 text-white hover:bg-emerald-700 px-6 py-3 rounded-full font-bold shadow-sm transition flex items-center justify-center gap-2 text-sm"
+            >
+              Order / Enquire on WhatsApp
+            </a>
 
             {cartSuccess && (
               <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold p-3 rounded-xl flex items-center gap-2">

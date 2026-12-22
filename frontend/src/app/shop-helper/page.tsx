@@ -13,7 +13,7 @@ export default function ShopHelperPage() {
 
   // AI Chat States
   const [messages, setMessages] = useState<any[]>([
-    { role: "assistant", content: "Hi! I'm Kee, your AI Personal Shopper for Kee Crochet 🧶. All of our cozy, premium items are custom handcrafts prepared by the talented artisans at **DK Creations**! Tell me what you're looking for (like a gift or bouquet) and I will suggest some lovely ideas!" }
+    { role: "assistant", content: "Hi! I'm Kee, your AI Personal Shopper for Kee Crochet 🧶. Every cozy piece is handcrafted with love using soft milk cotton yarn! Tell me what you're looking for (like a gift, bouquet, or plushie) and I will suggest lovely ideas!" }
   ]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -87,7 +87,7 @@ export default function ShopHelperPage() {
         await api.ai.clearChatHistory();
       }
       setMessages([
-        { role: "assistant", content: "Hi! I'm Kee, your AI Personal Shopper for Kee Crochet 🧶. All of our cozy, premium items are custom handcrafts prepared by the talented artisans at **DK Creations**! Tell me what you're looking for (like a gift or bouquet) and I will suggest some lovely ideas!" }
+        { role: "assistant", content: "Hi! I'm Kee, your AI Personal Shopper for Kee Crochet 🧶. Every cozy piece is handcrafted with love using soft milk cotton yarn! Tell me what you're looking for (like a gift, bouquet, or plushie) and I will suggest lovely ideas!" }
       ]);
       setRecommendedProducts([]);
     } catch (err) {

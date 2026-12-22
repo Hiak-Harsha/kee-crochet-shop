@@ -69,6 +69,16 @@ async def create_category(
 
 # --- Custom Requests (Registered before /{slug} to prevent path conflict) ---
 
+@router.post("/products/custom-requests/upload-image", response_model=dict)
+async def upload_custom_request_image(
+    file: UploadFile = File(...),
+    _user: User = Depends(get_current_user),
+):
+    """Upload a reference inspiration photo for a custom crochet request."""
+    image_url = await StorageService.process_and_upload_image(file=file, folder="custom-requests")
+    return {"url": image_url}
+
+
 @router.post("/products/custom-requests", response_model=CustomRequestOut, status_code=status.HTTP_201_CREATED)
 async def create_custom_request(
     payload: CustomRequestCreate,
@@ -79,6 +89,7 @@ async def create_custom_request(
         user_id=user.id,
         description=payload.description,
         color_palette=payload.color_palette,
+        reference_images=payload.reference_images or [],
     )
     db.add(req)
     await db.commit()
@@ -137,7 +148,18 @@ async def validate_coupon(
     elif coupon.type == CouponType.fixed:
         discount = min(Decimal(str(coupon.value)), subtotal_dec)
     elif coupon.type == CouponType.free_shipping:
-        discount = Decimal("60.00") if subtotal_dec < Decimal("999.00") else Decimal("0.00")
+        from app.models.user import StoreSetting
+        from app.services.pricing_service import FREE_SHIPPING_THRESHOLD, STANDARD_SHIPPING_FEE
+        standard_fee = STANDARD_SHIPPING_FEE
+        free_threshold = FREE_SHIPPING_THRESHOLD
+        st_res = await db.execute(select(StoreSetting).where(StoreSetting.key == "shipping"))
+        st_rec = st_res.scalar_one_or_none()
+        if st_rec and isinstance(st_rec.value, dict):
+            if "standard_fee" in st_rec.value:
+                standard_fee = Decimal(str(st_rec.value["standard_fee"]))
+            if "free_threshold" in st_rec.value:
+                free_threshold = Decimal(str(st_rec.value["free_threshold"]))
+        discount = standard_fee if subtotal_dec < free_threshold else Decimal("0.00")
     else:
         discount = Decimal("0.00")
 

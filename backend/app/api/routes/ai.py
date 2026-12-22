@@ -190,11 +190,14 @@ async def color_match_room(file: UploadFile = File(...), db: AsyncSession = Depe
         
     catalog = await _get_serialized_catalog(db)
     
-    result = await ai_service.suggest_colors(image_bytes, catalog)
+    result = await ai_service.match_room_colors(image_bytes, catalog)
+    colors = result.get("colors", [])
+    color_names = [c["name"] if isinstance(c, dict) else str(c) for c in colors]
+    style = result.get("style", "Warm Cozy")
     return AIColorMatchResponse(
-        recommended_colors=result.get("recommended_colors", []),
-        reasoning=result.get("reasoning", ""),
-        matching_product_ids=result.get("matching_product_ids", [])
+        recommended_colors=color_names,
+        reasoning=f"Detected a {style} palette from your photo and matched complementary handcrafted crochet tones.",
+        matching_product_ids=result.get("matching_product_ids", []),
     )
 
 

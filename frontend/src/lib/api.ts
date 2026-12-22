@@ -156,6 +156,10 @@ export interface Order {
   tax: number;
   total: number;
   shipping_address: ShippingAddress;
+  payment_method?: string;
+  courier_name?: string | null;
+  tracking_number?: string | null;
+  tracking_url?: string | null;
   razorpay_order_id?: string | null;
   razorpay_payment_id?: string | null;
   coupon_code?: string | null;
@@ -182,6 +186,28 @@ if (!rawBaseUrl.endsWith("/api")) {
   rawBaseUrl = `${rawBaseUrl}/api`;
 }
 const BASE_URL = rawBaseUrl;
+export const API_ORIGIN = BASE_URL.replace(/\/api$/, "");
+
+/** Resolve image paths so backend-relative `/static/...` URLs load from the API origin. */
+/** Resolve image paths so backend-relative `/static/...` URLs load from the API origin. */
+export function resolveImageUrl(url?: string | null, fallback = "/images/hero.jpg"): string {
+  if (!url) return fallback;
+  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
+    return url;
+  }
+  if (url.startsWith("/static/")) {
+    return `${API_ORIGIN}${url}`;
+  }
+  return url;
+}
+
+/** Build a WhatsApp deep link using NEXT_PUBLIC_WHATSAPP_NUMBER when configured. */
+export function buildWhatsAppUrl(message: string): string {
+  const raw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
+  const digits = raw.replace(/\D/g, "");
+  const encoded = encodeURIComponent(message);
+  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+}
 
 // Single-flight mutex for token refresh
 let isRefreshing = false;
@@ -347,12 +373,12 @@ export const api = {
   auth: {
     register: (payload: any) => request<AuthTokens>("/auth/register", { method: "POST", body: JSON.stringify(payload) }),
     login: (payload: any) => request<AuthTokens>("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
-    requestOtp: (payload: { email?: string; identifier?: string }) => 
-      request("/auth/otp/request", { method: "POST", body: JSON.stringify({ email: payload.email || payload.identifier }) }),
-    verifyOtp: (payload: { email?: string; identifier?: string; otp?: string; code?: string }) => 
+    requestOtp: (payload: { email?: string; phone?: string; identifier?: string }) => 
+      request("/auth/otp/request", { method: "POST", body: JSON.stringify({ identifier: payload.identifier || payload.email || payload.phone }) }),
+    verifyOtp: (payload: { email?: string; phone?: string; identifier?: string; otp?: string; code?: string }) => 
       request<AuthTokens>("/auth/otp/verify", { 
         method: "POST", 
-        body: JSON.stringify({ email: payload.email || payload.identifier, otp: payload.otp || payload.code }) 
+        body: JSON.stringify({ identifier: payload.identifier || payload.email || payload.phone, code: payload.code || payload.otp }) 
       }),
     googleLogin: (idToken: string) => request<AuthTokens>("/auth/google", { method: "POST", body: JSON.stringify({ id_token: idToken }) }),
     refresh: (refreshToken: string) => request<AuthTokens>("/auth/refresh", { method: "POST", body: JSON.stringify({ refresh_token: refreshToken }) }),
@@ -381,8 +407,13 @@ export const api = {
     // Categories
     listCategories: () => request<Category[]>("/categories"),
     createCategory: (payload: any) => request<Category>("/categories", { method: "POST", body: JSON.stringify(payload) }),
-    createCustomRequest: (payload: { description: string; color_palette: string | null }) => 
+    createCustomRequest: (payload: { description: string; color_palette: string | null; reference_images?: string[] }) => 
       request("/products/custom-requests", { method: "POST", body: JSON.stringify(payload) }),
+    uploadCustomRequestImage: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return request<{ url: string }>("/products/custom-requests/upload-image", { method: "POST", body: fd }, true);
+    },
     uploadImage: (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
@@ -418,8 +449,12 @@ export const api = {
 
   // Orders
   orders: {
-    create: (payload: { shipping_address: ShippingAddress; coupon_code?: string | null; delivery_slot?: string | null }) => 
-      request<Order>("/orders", { method: "POST", body: JSON.stringify(payload) }),
+    create: (payload: {
+      shipping_address: ShippingAddress;
+      coupon_code?: string | null;
+      delivery_slot?: string | null;
+      payment_method?: "razorpay" | "cod";
+    }) => request<Order>("/orders", { method: "POST", body: JSON.stringify(payload) }),
     verifyPayment: (payload: { order_id: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => 
       request<Order>("/orders/verify-payment", { method: "POST", body: JSON.stringify(payload) }),
     cancel: (id: string) => request<Order>(`/orders/${id}/cancel`, { method: "POST" }),
@@ -435,6 +470,8 @@ export const api = {
     adminGetStats: () => request<{ total_sales: number; total_orders: number; average_order_value: number }>("/orders/admin/stats"),
     adminUpdateStatus: (id: string, status: string) => 
       request<Order>(`/orders/admin/${id}/status?new_status=${status}`, { method: "PATCH" }),
+    adminUpdateTracking: (id: string, payload: { courier_name?: string; tracking_number?: string; tracking_url?: string }) =>
+      request<Order>(`/orders/admin/${id}/tracking`, { method: "PATCH", body: JSON.stringify(payload) }),
   },
 
   // AI Features

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { User, ShoppingBag, Send, Upload, Sparkles, Key, Mail, Check, ShieldCheck, HelpCircle } from "lucide-react";
 import Navbar from "@/components/Navbar";
-import { api } from "@/lib/api";
+import { api, buildWhatsAppUrl } from "@/lib/api";
 
 import { Suspense } from "react";
 
@@ -34,6 +34,8 @@ function DashboardContent() {
   // Custom Design Request States
   const [customDesc, setCustomDesc] = useState("");
   const [customColors, setCustomColors] = useState("");
+  const [customRefImages, setCustomRefImages] = useState<string[]>([]);
+  const [uploadingRef, setUploadingRef] = useState(false);
   const [customSuccess, setCustomSuccess] = useState(false);
 
   const [error, setError] = useState("");
@@ -215,6 +217,22 @@ function DashboardContent() {
     setAuthLoading(false);
   };
 
+  // Upload reference image for custom request
+  const handleCustomRefUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingRef(true);
+    setError("");
+    try {
+      const res = await api.products.uploadCustomRequestImage(file);
+      setCustomRefImages((prev) => [...prev, res.url]);
+    } catch (err: any) {
+      setError(err.message || "Failed to upload reference image. Make sure it's JPEG/PNG/WebP under 5MB.");
+    } finally {
+      setUploadingRef(false);
+    }
+  };
+
   // Submit custom design request
   const handleCustomRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,11 +242,13 @@ function DashboardContent() {
     try {
       await api.products.createCustomRequest({
         description: customDesc,
-        color_palette: customColors.trim() || null
+        color_palette: customColors.trim() || null,
+        reference_images: customRefImages,
       });
       setCustomSuccess(true);
       setCustomDesc("");
       setCustomColors("");
+      setCustomRefImages([]);
       setTimeout(() => setCustomSuccess(false), 4000);
     } catch (err: any) {
       console.error("Failed to submit custom request:", err);
@@ -518,7 +538,10 @@ function DashboardContent() {
                             </div>
                             
                             {/* Tracking Status Badge */}
-                            <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold px-2.5 py-1 rounded-full text-[10px] uppercase tracking-wider bg-secondary/40 text-foreground/70">
+                                {o.payment_method === "cod" ? "COD" : "Online"}
+                              </span>
                               <span className={`font-bold px-3 py-1 rounded-full text-xs uppercase tracking-wider ${o.status === "completed" ? "bg-emerald-100 text-emerald-800" : o.status === "shipped" ? "bg-blue-100 text-blue-800" : o.status === "packed" ? "bg-yellow-100 text-yellow-800" : "bg-neutral-100 text-neutral-800"}`}>
                                 {o.status}
                               </span>
@@ -548,6 +571,24 @@ function DashboardContent() {
                               <span>Shipped</span>
                             </div>
                           </div>
+
+                          {(o.courier_name || o.tracking_number) && (
+                            <div className="bg-sky-50 border border-sky-100 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900">
+                              <span>
+                                <strong>{o.courier_name || "Courier"}:</strong> {o.tracking_number || "Updating"}
+                              </span>
+                              {o.tracking_url && (
+                                <a
+                                  href={o.tracking_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary font-bold hover:underline"
+                                >
+                                  Track Package →
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -595,19 +636,46 @@ function DashboardContent() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-foreground/75">Reference Image Upload</label>
-                      <div className="border-2 border-dashed border-secondary/60 hover:border-primary p-6 rounded-xl flex flex-col items-center justify-center bg-secondary/5 transition cursor-pointer">
+                      <label className="text-xs font-bold text-foreground/75">Reference Image Upload (Optional)</label>
+                      <label className="border-2 border-dashed border-secondary/60 hover:border-primary p-6 rounded-xl flex flex-col items-center justify-center bg-secondary/5 transition cursor-pointer">
                         <Upload className="w-8 h-8 text-secondary mb-2" />
-                        <span className="text-xs font-bold text-foreground/60">Upload reference photo</span>
-                      </div>
+                        <span className="text-xs font-bold text-foreground/60">
+                          {uploadingRef ? "Uploading photo..." : "Click to upload reference photo (JPEG/PNG/WebP, max 5MB)"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleCustomRefUpload}
+                          disabled={uploadingRef}
+                          className="hidden"
+                        />
+                      </label>
+                      {customRefImages.length > 0 && (
+                        <p className="text-[11px] font-bold text-emerald-700">
+                          ✓ {customRefImages.length} reference image(s) attached
+                        </p>
+                      )}
                     </div>
 
-                    <button
-                      type="submit"
-                      className="bg-primary text-white hover:bg-primary/95 px-8 py-3 rounded-full font-bold shadow text-sm transition flex items-center gap-1.5"
-                    >
-                      <Send className="w-4 h-4" /> Submit Custom Design Request
-                    </button>
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="submit"
+                        disabled={authLoading || uploadingRef}
+                        className="bg-primary text-white hover:bg-primary/95 px-8 py-3 rounded-full font-bold shadow text-sm transition flex items-center gap-1.5 disabled:opacity-50"
+                      >
+                        <Send className="w-4 h-4" /> Submit Custom Design Request
+                      </button>
+                      <a
+                        href={buildWhatsAppUrl(
+                          `Hi Kee Crochet! I'd like a custom crochet order.\nDetails: ${customDesc || "(I'll share details)"}\nColors: ${customColors || "Open to suggestions"}`
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-emerald-600 text-white hover:bg-emerald-700 px-6 py-3 rounded-full font-bold shadow text-sm transition flex items-center gap-1.5"
+                      >
+                        Chat on WhatsApp
+                      </a>
+                    </div>
                   </form>
                 </div>
               )}

@@ -77,7 +77,7 @@ export default function Home() {
         setFeaturedProducts(prods || []);
       } catch (err: any) {
         console.warn("Failed to load featured products from backend:", err);
-        setError("Failed to fetch featured products from database. Running in offline fallback mode.");
+        setError("Our store is waking up — please refresh in a few seconds to see the latest handmade stock.");
       }
       setLoading(false);
     }
@@ -89,8 +89,8 @@ export default function Home() {
       <Navbar />
 
       {error && (
-        <div className="bg-rose-50 border-b border-rose-200 text-rose-800 text-sm font-bold p-4 flex items-center justify-center gap-2">
-          <span>⚠️</span> {error}
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 text-sm font-medium p-3 flex items-center justify-center gap-2">
+          <span>🧶</span> {error}
         </div>
       )}
 

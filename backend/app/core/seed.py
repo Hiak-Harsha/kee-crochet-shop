@@ -24,7 +24,7 @@ async def seed_data(db: AsyncSession) -> None:
     customer_email = os.getenv("CUSTOMER_EMAIL", "customer@keecrochet.com")
     customer_pass = os.getenv("CUSTOMER_PASSWORD", "customerpassword123")
 
-    # 1. Seed Users (Non-production development only)
+    # 1. Seed Users
     if not is_prod:
         user_result = await db.execute(select(User))
         users = user_result.scalars().all()
@@ -59,7 +59,28 @@ async def seed_data(db: AsyncSession) -> None:
         else:
             logger.info("Users exist. Skipping user seeding.")
     else:
-        logger.info("Production environment: Skipping default user account seeding.")
+        # In production, only seed an admin account if explicitly configured via env vars and no admin exists yet.
+        prod_admin_email = os.getenv("ADMIN_EMAIL")
+        prod_admin_pass = os.getenv("ADMIN_PASSWORD")
+        if prod_admin_email and prod_admin_pass:
+            existing_admin = await db.execute(select(User).where(User.role == UserRole.admin).limit(1))
+            if not existing_admin.scalar_one_or_none():
+                logger.info("Production environment: Creating initial owner admin account from env vars...")
+                admin = User(
+                    email=prod_admin_email,
+                    full_name="Store Owner",
+                    hashed_password=hash_password(prod_admin_pass),
+                    role=UserRole.admin,
+                    auth_provider=AuthProvider.email,
+                    is_active=True,
+                    is_verified=True,
+                )
+                db.add(admin)
+                await db.flush()
+                db.add(Cart(user_id=admin.id))
+                logger.info("Production owner admin account created successfully.")
+        else:
+            logger.info("Production environment: Skipping admin seed (set ADMIN_EMAIL and ADMIN_PASSWORD to bootstrap).")
 
     # 2. Seed Categories
     category_result = await db.execute(select(Category))
@@ -242,7 +263,7 @@ async def seed_data(db: AsyncSession) -> None:
             StoreSetting(
                 key="shipping",
                 value={
-                    "standard_fee": 79.0,
+                    "standard_fee": 60.0,
                     "free_threshold": 999.0,
                     "gift_wrap_unit_fee": 50.0,
                     "processing_days": "1-2 business days",

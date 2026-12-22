@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     # Razorpay Payment Gateway
     RAZORPAY_KEY_ID: str | None = os.getenv("RAZORPAY_KEY_ID", None)
     RAZORPAY_KEY_SECRET: str | None = os.getenv("RAZORPAY_KEY_SECRET", None)
+    RAZORPAY_WEBHOOK_SECRET: str | None = os.getenv("RAZORPAY_WEBHOOK_SECRET", None)
     
     # AI Services
     GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY", None)
@@ -77,37 +78,54 @@ class Settings(BaseSettings):
         return list(dict.fromkeys(origins))
 
     def validate_production_configuration(self) -> None:
-        """Fail fast at startup if required configuration is missing in production."""
+        """Fail fast at startup if core security/DB config is missing in production.
+        Warn loudly for optional third-party integrations so the storefront stays online.
+        """
         if self.ENVIRONMENT != "production":
             return
-            
-        missing: list[str] = []
+
+        import logging
+        logger = logging.getLogger("keecrochet.config")
+
+        fatal_missing: list[str] = []
         if not self.SECRET_KEY or self.SECRET_KEY == "cozy_crochet_yarn_secret_key_1234567890_change_me_in_prod":
-            missing.append("SECRET_KEY must be set to a cryptographically random secret string in production.")
-            
+            fatal_missing.append("SECRET_KEY must be set to a cryptographically random secret string in production.")
+
         if not self.DATABASE_URL or "sqlite" in self.DATABASE_URL:
-            missing.append("DATABASE_URL must be configured with a production PostgreSQL connection string.")
-            
-        if not self.FRONTEND_URL:
-            missing.append("FRONTEND_URL must be configured.")
-            
+            fatal_missing.append("DATABASE_URL must be configured with a production PostgreSQL connection string.")
+
+        if fatal_missing:
+            raise RuntimeError(
+                "CRITICAL PRODUCTION CONFIGURATION ERROR:\n" + "\n".join(f"- {m}" for m in fatal_missing)
+            )
+
+        warnings: list[str] = []
+        if not self.FRONTEND_URL or "localhost" in self.FRONTEND_URL:
+            warnings.append("FRONTEND_URL is missing or points to localhost; set it to your Vercel URL.")
+
         if not self.RAZORPAY_KEY_ID or not self.RAZORPAY_KEY_SECRET:
-            missing.append("RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be configured for real payment processing.")
-            
+            warnings.append("RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not set; checkout payments are disabled until configured.")
+        if not self.RAZORPAY_WEBHOOK_SECRET:
+            warnings.append("RAZORPAY_WEBHOOK_SECRET not set; webhooks will fall back to RAZORPAY_KEY_SECRET.")
+
+        if not self.GEMINI_API_KEY:
+            warnings.append("GEMINI_API_KEY not set; AI assistant will use fallback responses.")
+
+        if not self.RESEND_API_KEY:
+            warnings.append("RESEND_API_KEY not set; OTP and welcome emails will only be logged.")
+
         provider = self.STORAGE_PROVIDER.lower()
         if provider == "local":
-            missing.append("STORAGE_PROVIDER must be configured with object storage ('cloudinary', 's3', or 'r2') in production.")
+            warnings.append("STORAGE_PROVIDER is 'local' (ephemeral on Render). Set STORAGE_PROVIDER=cloudinary with Cloudinary keys.")
         elif provider == "cloudinary":
             if not self.CLOUDINARY_CLOUD_NAME or not self.CLOUDINARY_API_KEY or not self.CLOUDINARY_API_SECRET:
-                missing.append("CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be set for Cloudinary.")
+                warnings.append("Cloudinary credentials are incomplete; admin image uploads will fail until set.")
         elif provider in ("s3", "r2"):
             if not self.AWS_ACCESS_KEY_ID or not self.AWS_SECRET_ACCESS_KEY or not self.AWS_S3_BUCKET:
-                missing.append("AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_S3_BUCKET must be set for S3/R2 storage.")
-            
-        if missing:
-            raise RuntimeError(
-                "CRITICAL PRODUCTION CONFIGURATION ERROR:\n" + "\n".join(f"- {m}" for m in missing)
-            )
+                warnings.append("S3/R2 credentials are incomplete; admin image uploads will fail until set.")
+
+        for w in warnings:
+            logger.warning(f"[CONFIG WARNING] {w}")
 
 
 settings = Settings()
