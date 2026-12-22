@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import WhatsAppButton from "@/components/WhatsAppButton";
+import { buildWhatsAppUrl } from "@/lib/api";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -48,12 +50,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/returns" className="hover:text-primary transition">Returns &amp; Refunds</Link>
               <Link href="/privacy-policy" className="hover:text-primary transition">Privacy Policy</Link>
               <Link href="/terms" className="hover:text-primary transition">Terms</Link>
+              <a
+                href={buildWhatsAppUrl("Hi Kee Crochet! I'd like to enquire about a handmade order.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-700 font-bold hover:underline transition"
+              >
+                WhatsApp
+              </a>
               <a href="https://instagram.com/kee_crochet" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition">
                 @kee_crochet
               </a>
             </div>
           </div>
         </footer>
+        <WhatsAppButton />
       </body>
     </html>
   );

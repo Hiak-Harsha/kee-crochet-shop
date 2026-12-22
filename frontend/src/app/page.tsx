@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Sparkles, ArrowRight, Heart, Gift, MessageCircle, Instagram } from "lucide-react";
 import Navbar from "@/components/Navbar";
-import { api } from "@/lib/api";
+import { api, buildWhatsAppUrl } from "@/lib/api";
 
 export default function Home() {
   const fallbackCategories = [
@@ -111,13 +111,21 @@ export default function Home() {
               Upgrade your gifting game with our premium, hand-knitted bouquets, cute animal plushies, and custom accessories made from soft milk cotton yarn.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3 justify-center lg:justify-start">
               <Link href="/products" className="bg-primary text-white hover:bg-primary/90 px-8 py-3.5 rounded-full font-bold shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 group">
                 Browse Shop <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </Link>
-              <Link href="/shop-helper" className="glass-panel border-primary/20 text-primary hover:bg-primary/5 px-8 py-3.5 rounded-full font-bold shadow-sm transition flex items-center justify-center gap-2">
+              <Link href="/shop-helper" className="glass-panel border-primary/20 text-primary hover:bg-primary/5 px-7 py-3.5 rounded-full font-bold shadow-sm transition flex items-center justify-center gap-2">
                 <Sparkles className="w-5 h-5" /> Chat with AI Assistant
               </Link>
+              <a
+                href={buildWhatsAppUrl("Hi Kee Crochet! I'd like to order a handmade crochet gift or ask about custom designs.")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-emerald-600 text-white hover:bg-emerald-700 px-7 py-3.5 rounded-full font-bold shadow-sm hover:shadow-md transition flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-5 h-5" /> Order on WhatsApp
+              </a>
             </div>
           </div>
 
