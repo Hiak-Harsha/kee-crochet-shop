@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { User, ShoppingBag, Send, Upload, Sparkles, Key, Mail, Check, ShieldCheck, HelpCircle } from "lucide-react";
+import { User, ShoppingBag, Send, Upload, Sparkles, Check, ShieldCheck, Heart, Trash2 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { api, buildWhatsAppUrl } from "@/lib/api";
+import { getWishlist, toggleWishlist, WishlistItem } from "@/lib/wishlist";
+import Link from "next/link";
 
 import { Suspense } from "react";
 
@@ -37,8 +39,27 @@ function DashboardContent() {
   const [customRefImages, setCustomRefImages] = useState<string[]>([]);
   const [uploadingRef, setUploadingRef] = useState(false);
   const [customSuccess, setCustomSuccess] = useState(false);
+  const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
 
   const [error, setError] = useState("");
+
+  const syncCartBadge = async () => {
+    try {
+      const cartData = await api.cart.get();
+      const qty = (cartData?.items || []).reduce((acc, it) => acc + it.quantity, 0);
+      localStorage.setItem("cart_count", String(qty));
+      window.dispatchEvent(new Event("cart-updated"));
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  useEffect(() => {
+    const syncWishlist = () => setWishlist(getWishlist());
+    syncWishlist();
+    window.addEventListener("wishlist-updated", syncWishlist);
+    return () => window.removeEventListener("wishlist-updated", syncWishlist);
+  }, []);
 
   const loadOrders = async () => {
     setLoadingOrders(true);
@@ -167,6 +188,7 @@ function DashboardContent() {
         router.push("/admin");
       } else {
         loadOrders();
+        syncCartBadge();
       }
     } catch (err: any) {
       const msg = err.message || "Invalid email or password";
@@ -211,6 +233,7 @@ function DashboardContent() {
       localStorage.setItem("refresh_token", tokens.refresh_token);
       setIsLoggedIn(true);
       loadOrders();
+      syncCartBadge();
     } catch (err: any) {
       setAuthError(err.message || "Invalid OTP code");
     }
@@ -683,6 +706,43 @@ function DashboardContent() {
           </div>
         </div>
       )}
+
+        {/* Saved Wishlist Section (accessible anytime, no login required) */}
+        {wishlist.length > 0 && (
+          <section className="mt-12 bg-white p-6 sm:p-8 rounded-cozy border border-secondary/50 shadow-sm space-y-5">
+            <div className="flex items-center justify-between border-b border-secondary/30 pb-3">
+              <h2 className="text-lg font-extrabold text-foreground flex items-center gap-2">
+                <Heart className="w-5 h-5 text-rose-500 fill-rose-500" /> Saved Wishlist ({wishlist.length})
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {wishlist.map((item) => (
+                <div key={item.id} className="border border-secondary/40 rounded-2xl p-4 flex flex-col justify-between gap-3 bg-yarn-cream/10">
+                  <Link href={`/products/${item.slug}`} className="space-y-1 hover:text-primary transition">
+                    <p className="font-bold text-sm text-foreground line-clamp-1">{item.title}</p>
+                    <p className="text-xs font-extrabold text-primary">₹{Number(item.price).toFixed(0)}</p>
+                  </Link>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href={`/products/${item.slug}`}
+                      className="text-xs font-bold text-primary hover:underline"
+                    >
+                      View Item →
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(item)}
+                      className="text-foreground/40 hover:text-rose-600 transition p-1"
+                      aria-label="Remove from wishlist"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );

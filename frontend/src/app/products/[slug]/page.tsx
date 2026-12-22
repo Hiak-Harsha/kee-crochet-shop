@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ShoppingBag, ArrowLeft, Heart, Gift, Sparkles, Check, ChevronRight, Star } from "lucide-react";
+import { ShoppingBag, ArrowLeft, Heart, Gift, Sparkles, Check, Star } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Image from "next/image";
 import { api, buildWhatsAppUrl } from "@/lib/api";

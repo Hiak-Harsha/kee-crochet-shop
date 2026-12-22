@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, Send, Upload, Heart, Image as ImageIcon, ShoppingCart, MessageSquare, Paintbrush, ArrowRight, Trash2 } from "lucide-react";
+import { Sparkles, Send, Image as ImageIcon, ShoppingCart, MessageSquare, Paintbrush, ArrowRight, Trash2 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { api } from "@/lib/api";
 import Link from "next/link";

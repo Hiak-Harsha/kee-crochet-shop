@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, Sparkles, Filter, RefreshCw, ShoppingCart, Heart } from "lucide-react";
+import { Sparkles, Filter, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import Navbar from "@/components/Navbar";

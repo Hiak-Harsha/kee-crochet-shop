@@ -1,5 +1,6 @@
 import os
 import uuid
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -50,7 +51,29 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.error(f"Failed to seed database: {e}")
 
+    # Periodic background cleanup for expired 15-minute inventory reservations
+    async def _release_expired_loop():
+        from app.services.inventory_service import InventoryService
+        while True:
+            try:
+                await asyncio.sleep(300)  # every 5 minutes
+                async with async_session() as cleanup_session:
+                    released = await InventoryService.release_expired_reservations(cleanup_session)
+                    if released:
+                        logger.info(f"Released {released} expired inventory reservation(s).")
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.warning(f"Expired reservation cleanup skipped: {exc}")
+
+    cleanup_task = asyncio.create_task(_release_expired_loop())
+
     yield
+    cleanup_task.cancel()
+    try:
+        await cleanup_task
+    except asyncio.CancelledError:
+        pass
     logger.info("Shutting down database connection...")
     await engine.dispose()
 

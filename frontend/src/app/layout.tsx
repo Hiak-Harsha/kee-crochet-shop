@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -12,7 +13,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://kee-crochet-shop.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Kee Crochet | Handcrafted Yarn Bouquets, Plushies & Accessories",
   description: "Premium milk cotton crochet gifts, everlasting tulip bouquets, cozy plushies, and custom keychains handcrafted with love. Order custom designs direct from Instagram @kee_crochet.",
   icons: {
@@ -32,7 +36,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <footer className="border-t border-secondary/40 bg-white/70 mt-auto py-8 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-foreground/65">
+            <p className="font-semibold text-foreground/80">
+              © {new Date().getFullYear()} Kee Crochet — Handcrafted with love in India
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-5 font-medium">
+              <Link href="/shipping" className="hover:text-primary transition">Shipping Policy</Link>
+              <Link href="/returns" className="hover:text-primary transition">Returns &amp; Refunds</Link>
+              <Link href="/privacy-policy" className="hover:text-primary transition">Privacy Policy</Link>
+              <Link href="/terms" className="hover:text-primary transition">Terms</Link>
+              <a href="https://instagram.com/kee_crochet" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition">
+                @kee_crochet
+              </a>
+            </div>
+          </div>
+        </footer>
+      </body>
     </html>
   );
 }
